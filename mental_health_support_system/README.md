@@ -53,7 +53,10 @@ mental_health_support_system/
 ├── app.py                     ← Flask app factory & entry point
 ├── models.py                  ← SQLAlchemy ORM models
 ├── routes.py                  ← All blueprints & route handlers
-├── config.py                  ← App configuration
+├── config.py                  ← App configuration (reads MYSQL_* and SECRET_KEY from environment variables)
+├── test_app.py                ← Tests
+├── Procfile                   ← Gunicorn start command for hosting
+├── certs/                     ← CA certificate for the SSL database connection
 ├── database.sql               ← Raw MySQL schema
 ├── requirements.txt           ← Python dependencies
 └── README.md                  ← This file
