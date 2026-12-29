@@ -1,7 +1,7 @@
 # Notes
 
 A personal notebook app built with React, TypeScript, Vite, and Supabase.
-The database and email/password login are in place through step 3.
+Sign in to manage notebooks, nested topics, and notes. Choose a position when saving a note, reorder notes with Up and Down, or search all note titles and bodies.
 
 ## Run locally
 
@@ -25,4 +25,4 @@ the first folder in each object path.
 
 ## Checks
 
-Run `npm run typecheck`, `npm run lint`, and `npm run build`.
+Run `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`.

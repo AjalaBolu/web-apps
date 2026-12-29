@@ -13,3 +13,7 @@ export async function saveNote(values: Omit<Note, 'id'>, id?: string) {
 export async function deleteNote(id: string) {
   await db().from('notes').delete().eq('id', id).select('id').single().throwOnError()
 }
+
+export async function setNotePosition(id: string, position: number) {
+  await db().from('notes').update({ position }).eq('id', id).select('id').single().throwOnError()
+}

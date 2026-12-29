@@ -1,8 +1,10 @@
+import NoteSearch from '../components/NoteSearch'
+import { placeNote } from '../lib/placeNote'
 import { topicPaths } from '../lib/topicPaths'
 import { useEffect, useRef, useState } from 'react'
 import { listNotebooks, saveNotebook, deleteNotebook } from '../api/notebooks'
 import { listTopics, saveTopic, deleteTopic } from '../api/topics'
-import { listNotes, saveNote, deleteNote } from '../api/notes'
+import { listNotes, saveNote, deleteNote, setNotePosition } from '../api/notes'
 import { TopicTree } from '../components/TopicTree'
 import NotebookList from './NotebookList'
 import NoteEditor, { type Draft } from './NoteEditor'
@@ -107,10 +109,13 @@ export default function Workspace() {
     })
   }
 
-  function storeNote(draft: Draft) {
+  function storeNote(draft: Draft, before: string) {
     void run(async () => {
-      const group = notes.filter(n => n.topic_id === draft.topic_id)
-      const position = editing && editing.topic_id === draft.topic_id ? editing.position : (group.at(-1)?.position ?? 0) + 1
+      const group = notes.filter(n => n.topic_id === draft.topic_id && n.id !== editing?.id)
+      const index = before ? group.findIndex(n => n.id === before) : group.length
+      const unchanged = editing && editing.topic_id === draft.topic_id
+        && notes.filter(n => n.topic_id === draft.topic_id).findIndex(n => n.id === editing.id) === index
+      const position = unchanged ? editing.position : await placeNote(group, index)
       await saveNote({ ...draft, notebook_id: bookId, position }, editing?.id)
       setTopicId(draft.topic_id)
       setEditor(null)
@@ -119,8 +124,13 @@ export default function Workspace() {
 
   return <fieldset disabled={busy} className="workspace">
     {error && <p role="alert">{error}</p>}
+    {editor === null && <NoteSearch notes={data.notes} books={data.books} open={n => {
+      openBook(n.notebook_id)
+      setTopicId(n.topic_id)
+      setEditor(n.id)
+    }} />}
     {!book ? <NotebookList books={data.books} open={openBook} create={() => nameBook(false)} />
-    : editor !== null ? <NoteEditor note={editing} topicId={topicId} topics={topics} save={storeNote} close={() => setEditor(null)} />
+    : editor !== null ? <NoteEditor note={editing} topicId={topicId} topics={topics} notes={notes} save={storeNote} close={() => setEditor(null)} />
     : <section>
       <button onClick={() => openBook('')}>All notebooks</button>
       <h2>{book.title}</h2>
@@ -150,8 +160,15 @@ export default function Workspace() {
         <h3>{topic?.title ?? 'unfiled'} · Notes</h3>
         <button onClick={() => setEditor('new')}>New note</button>
         {!filed.length && <p>No notes here yet.</p>}
-        {filed.map(n => <div key={n.id} className="actions note-row">
+        {filed.map((n, index) => <div key={n.id} className="actions note-row">
           <button onClick={() => setEditor(n.id)}>{n.title}</button>
+          {([-1, 1] as const).map(offset => <button key={offset}
+            disabled={index + offset < 0 || index + offset >= filed.length}
+            aria-label={'Move ' + n.title + (offset < 0 ? ' up' : ' down')}
+            onClick={() => void run(async () => {
+              const position = await placeNote(filed.filter(other => other.id !== n.id), index + offset)
+              await setNotePosition(n.id, position)
+            })}>{offset < 0 ? 'Up' : 'Down'}</button>)}
           <button aria-label={'Delete ' + n.title} onClick={() => {
             if (window.confirm('Delete this note?')) void run(async () => { await deleteNote(n.id) })
           }}>Delete</button>
