@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import Login from './pages/Login'
+import Workspace from './pages/Workspace'
 
 export default function App() {
   // Undefined until Supabase restores the saved session on page load.
@@ -33,6 +34,7 @@ export default function App() {
         : !session ? <Login client={supabase} />
         : <>
             <p>Signed in as {session.user.email}.</p>
+            <Workspace key={session.user.id} />
             <button onClick={signOut}>Sign out</button>
             {message && <p role="alert">{message}</p>}
           </>}

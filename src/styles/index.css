@@ -38,3 +38,18 @@ input, button {
   padding: 0.5rem;
   font: inherit;
 }
+
+.workspace { border: 0; padding: 0; margin: 1rem 0; min-width: 0; }
+.stack, aside, .columns { display: grid; gap: .65rem; align-content: start; min-width: 0; }
+.columns { margin-block: 1.5rem; gap: 1.5rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+button, select, textarea, input { max-width: 100%; font: inherit; color: inherit; }
+select, textarea { min-height: 44px; padding: .5rem; box-sizing: border-box; }
+textarea { resize: vertical; }
+button { cursor: pointer; overflow-wrap: anywhere; }
+button[aria-pressed=true] { outline: 2px solid; font-weight: bold; }
+h2, h3 { overflow-wrap: anywhere; }
+.editor { max-width: 100%; }
+@media (min-width: 42rem) {
+  .columns { grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr); }
+}

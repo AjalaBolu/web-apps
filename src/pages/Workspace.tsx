@@ -1,0 +1,162 @@
+import { topicPaths } from '../lib/topicPaths'
+import { useEffect, useRef, useState } from 'react'
+import { listNotebooks, saveNotebook, deleteNotebook } from '../api/notebooks'
+import { listTopics, saveTopic, deleteTopic } from '../api/topics'
+import { listNotes, saveNote, deleteNote } from '../api/notes'
+import { TopicTree } from '../components/TopicTree'
+import NotebookList from './NotebookList'
+import NoteEditor, { type Draft } from './NoteEditor'
+
+const byPosition = (a: { position: number; id: string }, b: typeof a) =>
+  a.position - b.position || a.id.localeCompare(b.id)
+
+async function load() {
+  const [books, topics, notes] = await Promise.all([listNotebooks(), listTopics(), listNotes()])
+  return { books: books.sort((a, b) => a.title.localeCompare(b.title)),
+    topics: topics.sort(byPosition), notes: notes.sort(byPosition) }
+}
+
+function errorText(error: unknown) {
+  return error && typeof error === 'object' && 'message' in error ? String(error.message) : 'Request failed.'
+}
+
+export default function Workspace() {
+  const [data, setData] = useState<Awaited<ReturnType<typeof load>>>()
+  const [revision, setRevision] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const lock = useRef(false)
+  const [error, setError] = useState('')
+  const [bookId, setBookId] = useState('')
+  const [topicId, setTopicId] = useState<string | null>(null)
+  const [editor, setEditor] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    load().then(value => { if (active) setData(value) })
+      .catch(e => { if (active) setError(errorText(e)) })
+    return () => { active = false }
+  }, [revision])
+
+  function refresh() {
+    setData(undefined)
+    setError('')
+    setRevision(n => n + 1)
+  }
+
+  async function run(change: () => Promise<void>) {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    setError('')
+    try {
+      await change()
+      refresh()
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+
+  if (!data) return error ? <p role="alert">{error} <button onClick={refresh}>Retry</button></p> : <p>Loading notebooks…</p>
+  const book = data.books.find(b => b.id === bookId)
+  const topics = data.topics.filter(t => t.notebook_id === bookId)
+  const topic = topics.find(t => t.id === topicId)
+  const notes = data.notes.filter(n => n.notebook_id === bookId)
+  const filed = notes.filter(n => n.topic_id === topicId)
+  const editing = notes.find(n => n.id === editor)
+
+  function openBook(id: string) {
+    setBookId(id)
+    setTopicId(null)
+    setEditor(null)
+    setError('')
+  }
+
+  function nameBook(rename: boolean) {
+    const title = window.prompt(rename ? 'Rename notebook' : 'New notebook name', rename ? book?.title : '')?.trim()
+    if (title) void run(async () => {
+      const saved = await saveNotebook({ title }, rename ? bookId : undefined)
+      openBook(saved.id)
+    })
+  }
+
+  function nameTopic(rename: boolean) {
+    const title = window.prompt(rename ? 'Rename topic' : 'New topic name', rename ? topic?.title : '')?.trim()
+    if (!title) return
+    void run(async () => {
+      const saved = await saveTopic({ title, notebook_id: bookId,
+        parent_id: rename && topic ? topic.parent_id : topicId,
+        position: rename && topic ? topic.position : (topics.at(-1)?.position ?? 0) + 1 }, rename ? topicId! : undefined)
+      setTopicId(saved.id)
+    })
+  }
+
+  function removeTopic() {
+    if (!topic) return
+    const blocked = 'move or delete the subtopics first'
+    if (topics.some(t => t.parent_id === topic.id)) { setError(blocked); return }
+    if (window.confirm('Delete this topic? Its notes will become unfiled.')) void run(async () => {
+      try { await deleteTopic(topic.id) } catch (e) {
+        // A child could have been added in another tab since the tree loaded.
+        if (e && typeof e === 'object' && 'code' in e && e.code === '23503') throw new Error(blocked)
+        throw e
+      }
+      setTopicId(null)
+    })
+  }
+
+  function storeNote(draft: Draft) {
+    void run(async () => {
+      const group = notes.filter(n => n.topic_id === draft.topic_id)
+      const position = editing && editing.topic_id === draft.topic_id ? editing.position : (group.at(-1)?.position ?? 0) + 1
+      await saveNote({ ...draft, notebook_id: bookId, position }, editing?.id)
+      setTopicId(draft.topic_id)
+      setEditor(null)
+    })
+  }
+
+  return <fieldset disabled={busy} className="workspace">
+    {error && <p role="alert">{error}</p>}
+    {!book ? <NotebookList books={data.books} open={openBook} create={() => nameBook(false)} />
+    : editor !== null ? <NoteEditor note={editing} topicId={topicId} topics={topics} save={storeNote} close={() => setEditor(null)} />
+    : <section>
+      <button onClick={() => openBook('')}>All notebooks</button>
+      <h2>{book.title}</h2>
+      <div className="actions"><button onClick={() => nameBook(true)}>Rename notebook</button>
+        <button onClick={() => {
+          if (window.confirm('Delete this notebook and all its topics and notes?')) void run(async () => {
+            await deleteNotebook(bookId)
+            openBook('')
+          })
+        }}>Delete notebook</button></div>
+      <div className="columns"><aside>
+        <TopicTree topics={topics} selected={topicId} choose={id => { setTopicId(id); setError('') }} />
+        <button onClick={() => nameTopic(false)}>{topic ? 'New subtopic' : 'New top-level topic'}</button>
+        {topic && <div className="stack">
+          <button onClick={() => nameTopic(true)}>Rename topic</button>
+          <label>Move topic to<select value={topic.parent_id ?? ''} onChange={e => {
+            const parent_id = e.target.value || null
+            void run(async () => { await saveTopic({ ...topic, parent_id }, topic.id) })
+          }}>
+            <option value="">Notebook root</option>
+            {topicPaths(topics).filter(t => t.topic.id !== topic.id && !t.ancestors.includes(topic.id))
+              .map(t => <option key={t.topic.id} value={t.topic.id}>{t.path}</option>)}
+          </select></label>
+          <button onClick={removeTopic}>Delete topic</button>
+        </div>}
+      </aside><section className="stack">
+        <h3>{topic?.title ?? 'unfiled'} · Notes</h3>
+        <button onClick={() => setEditor('new')}>New note</button>
+        {!filed.length && <p>No notes here yet.</p>}
+        {filed.map(n => <div key={n.id} className="actions note-row">
+          <button onClick={() => setEditor(n.id)}>{n.title}</button>
+          <button aria-label={'Delete ' + n.title} onClick={() => {
+            if (window.confirm('Delete this note?')) void run(async () => { await deleteNote(n.id) })
+          }}>Delete</button>
+        </div>)}
+      </section></div>
+    </section>}
+  </fieldset>
+}
