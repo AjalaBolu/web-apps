@@ -1,3 +1,4 @@
+import { countLabel, executeDeletion, topicContents } from '../lib/deletion'
 import NoteSearch from '../components/NoteSearch'
 import { placeNote } from '../lib/placeNote'
 import { topicPaths } from '../lib/topicPaths'
@@ -97,12 +98,18 @@ export default function Workspace() {
 
   function removeTopic() {
     if (!topic) return
-    const blocked = 'move or delete the subtopics first'
-    if (topics.some(t => t.parent_id === topic.id)) { setError(blocked); return }
-    if (window.confirm('Delete this topic? Its notes will become unfiled.')) void run(async () => {
-      try { await deleteTopic(topic.id) } catch (e) {
-        // A child could have been added in another tab since the tree loaded.
-        if (e && typeof e === 'object' && 'code' in e && e.code === '23503') throw new Error(blocked)
+    void run(async () => {
+      const [currentTopics, currentNotes] = await Promise.all([listTopics(), listNotes()])
+      const plan = topicContents(topic, currentTopics, currentNotes)
+      const counts = countLabel(plan.topics.length - 1, 'subtopic') + ' and ' + countLabel(plan.notes.length, 'note')
+      if (!window.confirm('Delete “' + topic.title + '” and ' + counts + '?')) return
+      try {
+        await executeDeletion([
+          ...plan.notes.map(n => ({ label: 'note “' + n.title + '”', remove: () => deleteNote(n.id) })),
+          ...plan.topics.map(t => ({ label: 'topic “' + t.title + '”', remove: () => deleteTopic(t.id) })),
+        ])
+      } catch (e) {
+        setRevision(n => n + 1)
         throw e
       }
       setTopicId(null)
