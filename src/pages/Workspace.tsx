@@ -1,3 +1,4 @@
+import { imagesForNotes, imageDeletionActions } from '../api/images'
 import { countLabel, executeDeletion, topicContents } from '../lib/deletion'
 import NoteSearch from '../components/NoteSearch'
 import { placeNote } from '../lib/placeNote'
@@ -23,7 +24,7 @@ function errorText(error: unknown) {
   return error && typeof error === 'object' && 'message' in error ? String(error.message) : 'Request failed.'
 }
 
-export default function Workspace() {
+export default function Workspace({ user }: { user: string }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof load>>>()
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -102,9 +103,12 @@ export default function Workspace() {
       const [currentTopics, currentNotes] = await Promise.all([listTopics(), listNotes()])
       const plan = topicContents(topic, currentTopics, currentNotes)
       const counts = countLabel(plan.topics.length - 1, 'subtopic') + ' and ' + countLabel(plan.notes.length, 'note')
-      if (!window.confirm('Delete “' + topic.title + '” and ' + counts + '?')) return
+      const images = await imagesForNotes(plan.notes.map(n => n.id))
+      const photos = images.length ? ', including ' + countLabel(images.length, 'photo') : ''
+      if (!window.confirm('Delete “' + topic.title + '” and ' + counts + photos + '?')) return
       try {
         await executeDeletion([
+          ...imageDeletionActions(images),
           ...plan.notes.map(n => ({ label: 'note “' + n.title + '”', remove: () => deleteNote(n.id) })),
           ...plan.topics.map(t => ({ label: 'topic “' + t.title + '”', remove: () => deleteTopic(t.id) })),
         ])
@@ -137,14 +141,17 @@ export default function Workspace() {
       setEditor(n.id)
     }} />}
     {!book ? <NotebookList books={data.books} open={openBook} create={() => nameBook(false)} />
-    : editor !== null ? <NoteEditor note={editing} topicId={topicId} topics={topics} notes={notes} save={storeNote} close={() => setEditor(null)} />
+    : editor !== null ? <NoteEditor user={user} note={editing} topicId={topicId} topics={topics} notes={notes} save={storeNote} close={() => setEditor(null)} />
     : <section>
       <button onClick={() => openBook('')}>All notebooks</button>
       <h2>{book.title}</h2>
       <div className="actions"><button onClick={() => nameBook(true)}>Rename notebook</button>
         <button onClick={() => {
-          if (window.confirm('Delete this notebook and all its topics and notes?')) void run(async () => {
-            await deleteNotebook(bookId)
+          if (window.confirm('Delete this notebook and all its topics, notes, and photos?')) void run(async () => {
+            const ids = (await listNotes()).filter(n => n.notebook_id === bookId).map(n => n.id)
+            const images = await imagesForNotes(ids)
+            await executeDeletion([...imageDeletionActions(images),
+              { label: 'notebook “' + book.title + '” and its contents', remove: () => deleteNotebook(bookId) }])
             openBook('')
           })
         }}>Delete notebook</button></div>
@@ -177,7 +184,11 @@ export default function Workspace() {
               await setNotePosition(n.id, position)
             })}>{offset < 0 ? 'Up' : 'Down'}</button>)}
           <button aria-label={'Delete ' + n.title} onClick={() => {
-            if (window.confirm('Delete this note?')) void run(async () => { await deleteNote(n.id) })
+            if (window.confirm('Delete this note and its photos?')) void run(async () => {
+              const images = await imagesForNotes([n.id])
+              await executeDeletion([...imageDeletionActions(images),
+                { label: 'note “' + n.title + '”', remove: () => deleteNote(n.id) }])
+            })
           }}>Delete</button>
         </div>)}
       </section></div>

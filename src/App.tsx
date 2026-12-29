@@ -34,7 +34,7 @@ export default function App() {
         : !session ? <Login client={supabase} />
         : <>
             <p>Signed in as {session.user.email}.</p>
-            <Workspace key={session.user.id} />
+            <Workspace key={session.user.id} user={session.user.id} />
             <button onClick={signOut}>Sign out</button>
             {message && <p role="alert">{message}</p>}
           </>}
