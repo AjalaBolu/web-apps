@@ -1,36 +1,28 @@
 # Notes
 
 A personal notebook app built with React, TypeScript, Vite, and Supabase.
-Step 1 provides the scaffold and Supabase client. See PROJECT_BRIEF.md for
-later steps; login, database tables, note screens, and PWA are not built yet.
+The database and email/password login are in place through step 3.
 
 ## Run locally
 
-1. Install Node.js compatible with the engine requirements in package-lock.json.
-2. Run `npm ci` (or `npm install` before a lockfile exists).
-3. Copy `.env.example` to `.env`.
-4. Fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from your Supabase
-   project settings. Use the browser-safe anon key, never a service-role key.
-5. Run `npm run dev` and open the URL printed in the terminal.
+Run `npm ci`. If setting up a new checkout, copy `.env.example` to `.env` and
+set the project URL and browser publishable key. Keep privileged keys out of
+Vite variables. Run `npm run dev` and open the printed URL.
 
-Restart the dev server after changing `.env`. Without credentials the page
-shows setup instructions. With credentials it shows “Supabase client configured.”
-This confirms client initialization only; it does not test a backend connection.
-VITE_ values are included in the browser bundle, so only browser-safe values belong there.
-Local `.env` files are ignored by git; `.env.example` contains blank names only.
+## Owner account
+
+In the notes-app Supabase dashboard, disable **Allow new users to sign up**
+under Authentication settings. Under Authentication → Users → Add user,
+create your own email/password account and mark the email confirmed.
+Sign in, refresh to check the session persists, then sign out.
+
+## Database
+
+The numbered SQL migration in `supabase/migrations/` creates notebooks,
+topics, notes, and note_images. Each table restricts authenticated requests
+to the owner's rows. The private note-images bucket uses the user's UUID as
+the first folder in each object path.
 
 ## Checks
 
-- `npm run typecheck` — check TypeScript.
-- `npm run lint` — lint with the scaffold's Oxlint configuration.
-- `npm run build` — typecheck and produce a production build in `dist/`.
-- `npm run preview` — serve the production build locally.
-
-## Structure
-
-- `src/main.tsx` — React entry point.
-- `src/App.tsx` — scaffold status page; routes and auth gate come later.
-- `src/lib/supabase.ts` — shared client, or null while credentials are missing.
-- `src/styles/` — plain CSS.
-
-Feature folders, migrations, and PWA icons will be added in the steps that use them.
+Run `npm run typecheck`, `npm run lint`, and `npm run build`.

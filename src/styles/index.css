@@ -21,3 +21,20 @@ p {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+
+form, label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+form {
+  max-width: 22rem;
+  gap: 1rem;
+}
+
+input, button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0.5rem;
+  font: inherit;
+}

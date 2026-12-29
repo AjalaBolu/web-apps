@@ -1,17 +1,41 @@
+import { useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
+import Login from './pages/Login'
 
-function App() {
+export default function App() {
+  // Undefined until Supabase restores the saved session on page load.
+  const [session, setSession] = useState<Session | null>()
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    const listener = supabase?.auth.onAuthStateChange((_event, current) => {
+      setSession(current)
+      setMessage('')
+    })
+    return () => listener?.data.subscription.unsubscribe()
+  }, [])
+
+  async function signOut() {
+    try {
+      const result = await supabase?.auth.signOut({ scope: 'local' })
+      if (result?.error) setMessage(result.error.message)
+    } catch {
+      setMessage('Could not sign out. Try again.')
+    }
+  }
+
   return (
     <main>
       <h1>Notes</h1>
-      <p>Your notebook app scaffold is ready.</p>
-      <p role="status">
-        {supabase
-          ? 'Supabase client configured.'
-          : 'Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env, then restart the dev server.'}
-      </p>
+      {!supabase ? <p>Add the Supabase settings to .env and restart the dev server.</p>
+        : session === undefined ? <p role="status">Loading…</p>
+        : !session ? <Login client={supabase} />
+        : <>
+            <p>Signed in as {session.user.email}.</p>
+            <button onClick={signOut}>Sign out</button>
+            {message && <p role="alert">{message}</p>}
+          </>}
     </main>
   )
 }
-
-export default App
