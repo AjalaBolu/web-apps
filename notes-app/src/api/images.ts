@@ -42,17 +42,18 @@ export async function uploadPhoto(user: string, note: string, file: File) {
   const path = user + '/' + note + '/' + random + '.' + extensions[file.type]
   const upload = await bucket().upload(path, file, { contentType: file.type, upsert: false })
   if (upload.error) throw upload.error
-  const { error } = await db().from('note_images').insert({ note_id: note, storage_path: path, kind: 'original' })
+  const { data, error } = await db().from('note_images').insert({ note_id: note, storage_path: path, kind: 'original' }).select('id,note_id,storage_path').single<NoteImage>()
   if (error) {
     // A lost response can follow a successful insert. Check before undoing the upload.
-    const check = await db().from('note_images').select('id').eq('storage_path', path).maybeSingle()
+    const check = await db().from('note_images').select('id,note_id,storage_path').eq('storage_path', path).maybeSingle<NoteImage>()
     if (check.error) throw new Error('Could not verify the photo record for ' + path + '. Refresh before retrying.')
-    if (check.data) return
+    if (check.data) return check.data
     try { await removeObject(path) } catch {
       throw new Error('Photo record failed and storage cleanup failed for ' + path + ': ' + error.message)
     }
     throw error
   }
+  return data
 }
 
 export function imageDeletionActions(images: NoteImage[]): DeleteAction[] {
