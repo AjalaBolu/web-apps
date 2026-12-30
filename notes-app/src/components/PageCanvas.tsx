@@ -8,9 +8,10 @@ import ImagePreview from './ImagePreview'
 import CodeBlock from './CodeBlock'
 import Settings from './Settings'
 
-export default function PageCanvas({ page, edit, images, upload, removeImage }: {
+export default function PageCanvas({ page, edit, images, upload, removeImage, activate }: {
+  activate: () => void
   images: NoteImage[]
-  upload: (files: File[], point: {x:number; y:number}) => void
+  upload: (files: File[], point: {x:number; y:number}, select: (id: string) => void) => void
   removeImage: (id: string, done: () => void) => void
   page: Page; edit: (change: (page: Page) => Page) => void
 }) {
@@ -19,7 +20,7 @@ export default function PageCanvas({ page, edit, images, upload, removeImage }: 
   const camera = useRef<HTMLInputElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   function picked(input: HTMLInputElement) {
-    upload(Array.from(input.files ?? []), cursor.current)
+    upload(Array.from(input.files ?? []), cursor.current, select)
     input.value = ''
   }
   const drag = useRef<{ pointer: number; id: string; start: Bounds; x: number; y: number; resize: boolean } | null>(null)
@@ -48,9 +49,9 @@ export default function PageCanvas({ page, edit, images, upload, removeImage }: 
     patch(d.id, block => ({...block, ...bounds}))
   }
   const active = page.doc.blocks.find(b => b.id === selected)
-  return <section className="canvas-page">
+  return <section className="canvas-page" id={'page-'+page.id} onFocusCapture={activate} onPointerDownCapture={activate}>
     <div className="block-tools">
-      <Settings label="Insert block">
+      <Settings label="Insert block" symbol="+">
         <button onClick={e => { e.currentTarget.closest('dialog')?.close(); camera.current?.click() }}>Take photo</button>
         <button onClick={e => { e.currentTarget.closest('dialog')?.close(); picker.current?.click() }}>Choose photos</button>
         <button onClick={e => {
@@ -63,7 +64,7 @@ export default function PageCanvas({ page, edit, images, upload, removeImage }: 
       <input hidden ref={picker} type="file" accept="image/*" multiple onChange={e => picked(e.target)} />
       {active && <>
       {active.type === 'text' && editor && !editor.isDestroyed && <FormatBar editor={editor} />}
-      <Settings label="Block settings"><button onClick={() => {
+      <Settings label="Block settings" symbol="⋯"><button onClick={() => {
         const done = () => {
           blocks(items => items.filter(b => b.id !== selected)); select(''); setEditor(null)
         }
@@ -76,13 +77,13 @@ export default function PageCanvas({ page, edit, images, upload, removeImage }: 
       onPointerDownCapture={e => { cursor.current = pagePoint(e.clientX,e.clientY,e.currentTarget.getBoundingClientRect()) }}
       onPasteCapture={e => {
         const files = Array.from(e.clipboardData.files).filter(f => f.type.startsWith('image/'))
-        if (files.length) { e.preventDefault(); e.stopPropagation(); upload(files,cursor.current) }
+        if (files.length) { e.preventDefault(); e.stopPropagation(); upload(files,cursor.current,select) }
       }}
       onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
       onDropCapture={e => {
         if (!e.dataTransfer.types.includes('Files')) return
         e.preventDefault(); e.stopPropagation()
-        upload(Array.from(e.dataTransfer.files),pagePoint(e.clientX,e.clientY,e.currentTarget.getBoundingClientRect()))
+        upload(Array.from(e.dataTransfer.files),pagePoint(e.clientX,e.clientY,e.currentTarget.getBoundingClientRect()),select)
       }}
       onPointerMove={move} onLostPointerCapture={() => { drag.current = null }}
       onClick={e => {

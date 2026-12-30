@@ -17,3 +17,7 @@ export async function deleteNote(id: string) {
 export async function setNotePosition(id: string, position: number) {
   await db().from('notes').update({ position }).eq('id', id).select('id').single().throwOnError()
 }
+
+export async function fileNote(id: string, topic_id: string | null, position: number) {
+  await db().from('notes').update({ topic_id, position }).eq('id', id).select('id').single().throwOnError()
+}
