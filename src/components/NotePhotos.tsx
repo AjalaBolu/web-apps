@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { imagesForNotes, imageDeletionActions, previewSeconds, signedPreview, uploadPhoto, type NoteImage } from '../api/images'
 import { executeDeletion } from '../lib/deletion'
@@ -42,8 +43,8 @@ function Preview({ image, number }: { image: NoteImage; number: number }) {
     : <p>Loading photo…</p>
 }
 
-export default function NotePhotos({ user, note, busy, setBusy }: {
-  user: string; note: string; busy: boolean; setBusy: (busy: boolean) => void
+export default function NotePhotos({ user, note, busy, setBusy, tools }: {
+  tools: HTMLDivElement | null; user: string; note: string; busy: boolean; setBusy: (busy: boolean) => void
 }) {
   const [images, setImages] = useState<NoteImage[]>([])
   const [revision, setRevision] = useState(0)
@@ -71,20 +72,21 @@ export default function NotePhotos({ user, note, busy, setBusy }: {
     })
   }
   return <section className="stack photos" aria-label="Page photos">
-    <h3>Page photos</h3>
+    {tools && createPortal(<>
     <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={e => selected(e.target)} />
     <input ref={picker} hidden type="file" accept="image/*" multiple onChange={e => selected(e.target)} />
     <div className="actions">
       <button type="button" disabled={busy} onClick={() => camera.current?.click()}>Take photo</button>
       <button type="button" disabled={busy} onClick={() => picker.current?.click()}>Choose photos</button>
     </div>
+    {images.map((image, i) => <button key={image.id} type="button" disabled={busy} onClick={() => {
+        if (window.confirm('Remove page photo ' + (i + 1) + '?')) void change(() => executeDeletion(imageDeletionActions([image])))
+      }}>Remove photo {i + 1}</button>)}
     {busy && <p role="status">Updating photos…</p>}
     {error && <p role="alert">{error}</p>}
+    </>, tools)}
     <div className="thumbnails">{images.map((image, i) => <figure key={image.id}>
       <Preview image={image} number={i + 1} />
-      <button type="button" disabled={busy} onClick={() => {
-        if (window.confirm('Remove page photo ' + (i + 1) + '?')) void change(() => executeDeletion(imageDeletionActions([image])))
-      }}>Remove photo {i + 1}</button>
     </figure>)}</div>
   </section>
 }

@@ -35,8 +35,7 @@ export default function App() {
         : session === undefined ? <p role="status">Loading…</p>
         : !session ? <Login client={supabase} />
         : <>
-            <header className="account"><span>{session.user.email}</span><button onClick={signOut}>Sign out</button></header>
-            <Workspace key={session.user.id} user={session.user.id} />
+            <Workspace key={session.user.id} user={session.user.id} email={session.user.email} signOut={signOut} />
             {message && <p role="alert">{message}</p>}
           </>}
     </main>

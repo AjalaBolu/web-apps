@@ -17,7 +17,7 @@ export default defineConfig({
     },
     // Only precache build artifacts. Auth, database and photo requests stay on the network.
     workbox: {
-      globPatterns: ['index.html', 'assets/*.{js,css}', 'icons/*.png', 'manifest.webmanifest'],
+      globPatterns: ['index.html', 'assets/*.{js,css,woff2}', 'icons/*.png', 'manifest.webmanifest'],
       navigateFallbackAllowlist: [/^\/(?:index\.html)?(?:\?.*)?$/],
       runtimeCaching: [],
     },

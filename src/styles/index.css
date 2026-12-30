@@ -1,10 +1,14 @@
+@font-face { font-family: 'Assistant'; font-style: normal; font-weight: 400; font-display: swap; src: url('@fontsource/assistant/files/assistant-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Assistant'; font-style: normal; font-weight: 700; font-display: swap; src: url('@fontsource/assistant/files/assistant-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 400; font-display: swap; src: url('@fontsource/lora/files/lora-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 700; font-display: swap; src: url('@fontsource/lora/files/lora-latin-700-normal.woff2') format('woff2'); }
 :root {
   color-scheme: light;
   --ink: #171717; --black: #000; --paper: #fff; --desk: #f4f4f4;
   --muted: #575757; --edge: #999; --rule: #d7d7d7;
   --xs: .25rem; --sm: .5rem; --md: 1rem; --lg: 1.5rem; --xl: 2.5rem;
-  --ruling: 2rem; --serif: Georgia, 'Times New Roman', serif;
-  font: 100%/1.5 system-ui, sans-serif; color: var(--ink); background: var(--desk);
+  --ruling: 2rem; --aged-paper: #e8dabf; --serif: 'Lora', Georgia, 'Times New Roman', serif;
+  font: 100%/1.5 Assistant, system-ui, sans-serif; color: var(--ink); background: var(--desk);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
@@ -82,3 +86,34 @@ main:has(.login) h1 { text-align: center; }
 /* Let a long single-line preview shrink inside its grid track. */
 .stack { grid-template-columns: minmax(0, 1fr); }
 .note-row { min-width: 0; }
+
+.shelf-bar,.tools,.panel header,.crumbs { display: flex; align-items: center; gap: var(--sm); }
+.shelf-bar,.panel header { justify-content: space-between; }
+.shelf-bar { padding-block: var(--xs); border-block: 1px solid var(--ink); }
+.crumbs { flex-wrap: wrap; min-width: 0; gap: var(--xs); }
+.crumbs > * { max-width: 100%; overflow-wrap: anywhere; }
+.crumbs > * + *::before { content: '/'; color: var(--muted); margin-right: var(--sm); }
+.crumbs button { background: transparent; border: 0; padding: var(--xs); text-decoration: underline; }
+.tools { flex-shrink: 0; gap: var(--xs); }
+.icon-button { display: grid; place-items: center; padding: var(--xs); font-size: 1.45rem; }
+.icon-button svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.panel { inset: 0; width: min(26rem, calc(100% - 2rem)); max-height: 80dvh; overflow: auto;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--ink); padding: var(--lg); }
+.panel::backdrop { background: rgb(0 0 0 / .45); }
+.panel header { margin-bottom: var(--md); }
+.panel h2 { font-size: 1.4rem; margin: 0; }
+.panel .account { margin-top: var(--sm); border: 0; border-top: 1px solid var(--rule); padding: var(--sm) 0 0; }
+.covers { margin-block: var(--md) var(--lg); }
+.note-link { border-bottom: 1px solid var(--edge); }
+main:has(.sheet) > h1 { display: none; }
+main:has(.sheet) { padding: var(--sm); }
+.workspace:has(.sheet) { margin: 0; }
+.sheet { position: relative; max-width: 48rem; min-height: calc(100svh - 1rem); margin: auto;
+  padding: var(--xl) var(--md) var(--lg) var(--xl); background: var(--aged-paper);
+  border: 1px solid var(--edge); box-shadow: 2px 3px 0 var(--rule); }
+.sheet::before { content: ''; position: absolute; inset: 0 auto 0 var(--lg); width: 1px; background: var(--edge); pointer-events: none; }
+.sheet-tools { display: flex; justify-content: flex-end; }
+.sheet-title,.sheet-body { display: block; width: 100%; border: 0; border-radius: 0; padding: 0; background: transparent; color: var(--ink); }
+.sheet-title { font: 700 clamp(1.9rem,6vw,3.1rem)/1.2 var(--serif); margin-block: var(--sm) var(--md); }
+.sheet-body { resize: vertical; font: 400 1.12rem/var(--ruling) var(--serif);
+  background: repeating-linear-gradient(transparent 0 calc(var(--ruling) - 1px),var(--edge) 0 var(--ruling)) local 0 -.32rem; }

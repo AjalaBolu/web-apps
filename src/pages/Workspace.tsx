@@ -6,8 +6,8 @@ import { topicPaths } from '../lib/topicPaths'
 import { useEffect, useRef, useState } from 'react'
 import { listNotebooks, saveNotebook, deleteNotebook } from '../api/notebooks'
 import { listTopics, saveTopic, deleteTopic } from '../api/topics'
-import { listNotes, saveNote, deleteNote, setNotePosition } from '../api/notes'
-import { TopicTree } from '../components/TopicTree'
+import { listNotes, saveNote, deleteNote } from '../api/notes'
+import Settings from '../components/Settings'
 import NotebookList from './NotebookList'
 import NoteEditor, { type Draft } from './NoteEditor'
 
@@ -24,7 +24,7 @@ function errorText(error: unknown) {
   return error && typeof error === 'object' && 'message' in error ? String(error.message) : 'Request failed.'
 }
 
-export default function Workspace({ user }: { user: string }) {
+export default function Workspace({ user, email, signOut }: { user: string; email?: string; signOut: () => void }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof load>>>()
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -133,65 +133,79 @@ export default function Workspace({ user }: { user: string }) {
     })
   }
 
+  function removeEditingNote() {
+    if (!editing) return
+    if (window.confirm('Delete this note and its photos?')) void run(async () => {
+      const images = await imagesForNotes([editing.id])
+      await executeDeletion([...imageDeletionActions(images),
+        { label: 'note “' + editing.title + '”', remove: () => deleteNote(editing.id) }])
+      setEditor(null)
+    })
+  }
+
+  const chain = topicPaths(topics).find(item => item.topic.id === topicId)?.ancestors ?? []
+  const children = topics.filter(t => t.parent_id === topicId)
   return <fieldset disabled={busy} className="workspace">
     {error && <p role="alert">{error}</p>}
-    {editor === null && <NoteSearch notes={data.notes} books={data.books} open={n => {
-      openBook(n.notebook_id)
-      setTopicId(n.topic_id)
-      setEditor(n.id)
-    }} />}
-    {!book ? <NotebookList books={data.books} open={openBook} create={() => nameBook(false)} />
-    : editor !== null ? <NoteEditor user={user} note={editing} topicId={topicId} topics={topics} notes={notes} save={storeNote} close={() => setEditor(null)} />
-    : <section>
-      <button onClick={() => openBook('')}>All notebooks</button>
-      <h2>{book.title}</h2>
-      <div className="actions"><button onClick={() => nameBook(true)}>Rename notebook</button>
-        <button onClick={() => {
-          if (window.confirm('Delete this notebook and all its topics, notes, and photos?')) void run(async () => {
-            const ids = (await listNotes()).filter(n => n.notebook_id === bookId).map(n => n.id)
-            const images = await imagesForNotes(ids)
-            await executeDeletion([...imageDeletionActions(images),
-              { label: 'notebook “' + book.title + '” and its contents', remove: () => deleteNotebook(bookId) }])
-            openBook('')
-          })
-        }}>Delete notebook</button></div>
-      <div className="columns"><aside>
-        <TopicTree topics={topics} selected={topicId} choose={id => { setTopicId(id); setError('') }} />
-        <button onClick={() => nameTopic(false)}>{topic ? 'New subtopic' : 'New top-level topic'}</button>
-        {topic && <div className="stack">
-          <button onClick={() => nameTopic(true)}>Rename topic</button>
-          <label>Move topic to<select value={topic.parent_id ?? ''} onChange={e => {
-            const parent_id = e.target.value || null
-            void run(async () => { await saveTopic({ ...topic, parent_id }, topic.id) })
-          }}>
-            <option value="">Notebook root</option>
-            {topicPaths(topics).filter(t => t.topic.id !== topic.id && !t.ancestors.includes(topic.id))
-              .map(t => <option key={t.topic.id} value={t.topic.id}>{t.path}</option>)}
-          </select></label>
-          <button onClick={removeTopic}>Delete topic</button>
-        </div>}
-      </aside><section className="stack">
-        <h3>{topic?.title ?? 'unfiled'} · Notes</h3>
-        <button onClick={() => setEditor('new')}>New note</button>
-        {!filed.length && <p>No notes here yet.</p>}
-        {filed.map((n, index) => <div key={n.id} className="actions note-row">
-          <button className="note-link" onClick={() => setEditor(n.id)}><strong>{n.title}</strong><span>{n.body_text}</span></button>
-          {([-1, 1] as const).map(offset => <button key={offset}
-            disabled={index + offset < 0 || index + offset >= filed.length}
-            aria-label={'Move ' + n.title + (offset < 0 ? ' up' : ' down')}
-            onClick={() => void run(async () => {
-              const position = await placeNote(filed.filter(other => other.id !== n.id), index + offset)
-              await setNotePosition(n.id, position)
-            })}>{offset < 0 ? 'Up' : 'Down'}</button>)}
-          <button aria-label={'Delete ' + n.title} onClick={() => {
-            if (window.confirm('Delete this note and its photos?')) void run(async () => {
-              const images = await imagesForNotes([n.id])
-              await executeDeletion([...imageDeletionActions(images),
-                { label: 'note “' + n.title + '”', remove: () => deleteNote(n.id) }])
-            })
-          }}>Delete</button>
-        </div>)}
-      </section></div>
-    </section>}
+    {editor !== null && book ? <NoteEditor user={user} note={editing} topicId={topicId} topics={topics} notes={notes}
+      save={storeNote} close={() => setEditor(null)} remove={removeEditingNote} />
+    : <>
+      <div className="shelf-bar">
+        <nav aria-label="Breadcrumb" className="crumbs">
+          <button onClick={() => openBook('')}>Notebooks</button>
+          {book && <button aria-label={book.title} onClick={() => openBook(book.id)}>{book.title}</button>}
+          {chain.map(id => <button key={id} aria-label={topics.find(t => t.id === id)?.title} onClick={() => setTopicId(id)}>{topics.find(t => t.id === id)?.title}</button>)}
+          {topic && <span aria-current="page">{topic.title}</span>}
+        </nav>
+        <div className="tools">
+          <Settings label="Search notes" search><NoteSearch notes={data.notes} books={data.books} open={n => {
+            openBook(n.notebook_id)
+            setTopicId(n.topic_id)
+            setEditor(n.id)
+          }} /></Settings>
+          <Settings key={topicId ?? bookId} label={topic ? 'Topic settings' : book ? 'Notebook settings' : 'Library settings'}>
+            {!book ? <button onClick={() => nameBook(false)}>New notebook</button> : <>
+              <button onClick={e => { e.currentTarget.closest('dialog')?.close(); setEditor('new') }}>New note</button>
+              <button onClick={() => nameTopic(false)}>{topic ? 'New subtopic' : 'New topic'}</button>
+              {topic ? <>
+                <button onClick={() => nameTopic(true)}>Rename topic</button>
+                <label>Move topic to<select value={topic.parent_id ?? ''} onChange={e => {
+                  const parent_id = e.target.value || null
+                  void run(async () => { await saveTopic({ ...topic, parent_id }, topic.id) })
+                }}>
+                  <option value="">Notebook root</option>
+                  {topicPaths(topics).filter(t => t.topic.id !== topic.id && !t.ancestors.includes(topic.id))
+                    .map(t => <option key={t.topic.id} value={t.topic.id}>{t.path}</option>)}
+                </select></label>
+                <button onClick={removeTopic}>Delete topic</button>
+              </> : <>
+                <button onClick={() => nameBook(true)}>Rename notebook</button>
+                <button onClick={() => {
+                  if (window.confirm('Delete this notebook and all its topics, notes, and photos?')) void run(async () => {
+                    const ids = (await listNotes()).filter(n => n.notebook_id === bookId).map(n => n.id)
+                    const images = await imagesForNotes(ids)
+                    await executeDeletion([...imageDeletionActions(images),
+                      { label: 'notebook “' + book.title + '” and its contents', remove: () => deleteNotebook(bookId) }])
+                    openBook('')
+                  })
+                }}>Delete notebook</button>
+              </>}
+            </>}
+            <footer className="account"><span>{email}</span><button onClick={signOut}>Sign out</button></footer>
+          </Settings>
+        </div>
+      </div>
+      {!book ? <NotebookList books={data.books} open={openBook} /> : <section>
+        <h2>{topic?.title ?? book.title}</h2>
+        {children.length > 0 && <section><h3>{topic ? 'Subtopics' : 'Topics'}</h3>
+          <div className="covers">{children.map(t => <button className="cover" key={t.id} onClick={() => setTopicId(t.id)}>
+            <span>{t.title}</span></button>)}</div></section>}
+        <section className="stack"><h3>{topic ? 'Notes' : 'Unfiled notes'}</h3>
+          {!filed.length && <p>No notes here yet.</p>}
+          {filed.map(n => <button key={n.id} className="note-link" onClick={() => setEditor(n.id)}>
+            <strong>{n.title}</strong><span>{n.body_text}</span></button>)}
+        </section>
+      </section>}
+    </>}
   </fieldset>
 }

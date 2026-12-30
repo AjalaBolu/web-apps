@@ -12,6 +12,8 @@
     "test": "node --experimental-strip-types --test src/lib/position.test.ts"
   },
   "dependencies": {
+    "@fontsource/assistant": "^6.0.1",
+    "@fontsource/lora": "^6.0.2",
     "@supabase/supabase-js": "^2.121.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
