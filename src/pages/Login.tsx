@@ -24,7 +24,7 @@ export default function Login({ client }: { client: SupabaseClient }) {
   }
 
   return (
-    <form onSubmit={submit}>
+    <form className="login" onSubmit={submit}>
       <label>Email<input name="email" type="email" autoComplete="username" required /></label>
       <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
       {message && <p role="alert">{message}</p>}

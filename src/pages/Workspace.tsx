@@ -175,7 +175,7 @@ export default function Workspace({ user }: { user: string }) {
         <button onClick={() => setEditor('new')}>New note</button>
         {!filed.length && <p>No notes here yet.</p>}
         {filed.map((n, index) => <div key={n.id} className="actions note-row">
-          <button onClick={() => setEditor(n.id)}>{n.title}</button>
+          <button className="note-link" onClick={() => setEditor(n.id)}><strong>{n.title}</strong><span>{n.body_text}</span></button>
           {([-1, 1] as const).map(offset => <button key={offset}
             disabled={index + offset < 0 || index + offset >= filed.length}
             aria-label={'Move ' + n.title + (offset < 0 ? ' up' : ' down')}

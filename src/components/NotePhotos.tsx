@@ -80,11 +80,11 @@ export default function NotePhotos({ user, note, busy, setBusy }: {
     </div>
     {busy && <p role="status">Updating photos…</p>}
     {error && <p role="alert">{error}</p>}
-    {images.map((image, i) => <figure key={image.id}>
+    <div className="thumbnails">{images.map((image, i) => <figure key={image.id}>
       <Preview image={image} number={i + 1} />
       <button type="button" disabled={busy} onClick={() => {
         if (window.confirm('Remove page photo ' + (i + 1) + '?')) void change(() => executeDeletion(imageDeletionActions([image])))
       }}>Remove photo {i + 1}</button>
-    </figure>)}
+    </figure>)}</div>
   </section>
 }
