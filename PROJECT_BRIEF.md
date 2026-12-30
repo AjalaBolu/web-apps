@@ -21,7 +21,7 @@ a personal, single-user note-taking web app that looks like a traditional black-
 8. pwa: installable on a phone, with manifest and icons.
 
 ## design
-- strictly black and white (plus greys). no colour accents.
+- the app chrome is strictly black, white and greys. no colour accents. the one exception is the note paper, which has an aged, warm brownish tone (one css variable).
 - ruled-paper look for the note editor: repeating-linear-gradient ruled lines, a vertical margin line on the left, serif or handwriting-style font for the body.
 - notebook list styled like notebook covers.
 - big tap targets, usable one-handed on a phone.
@@ -90,3 +90,46 @@ not in v1: tests/ and docs/ folders (add when needed; a unit test for position.t
 ## acceptance
 - i can log in on my phone, create a notebook, topic and note, insert a note at the top of a topic, attach a camera photo to a note, search, and install the app to my home screen.
 - another user cannot read my rows (verify the rls policies).
+
+## v1.1: ui rework and rich editor (added dec 30)
+
+### navigation and screens
+- topics look like notebooks: book-style cards. open a topic to see its subtopic cards and its notes, with a breadcrumb back.
+- minimal screens. actions live behind gear (settings) menus: notebook (rename, delete), topic (rename, move, delete, new subtopic), note (topic, position, delete). no action buttons sitting on the main screens.
+- search is hidden behind an icon and opens an overlay.
+- never show the user's email in the header. show it inside settings only.
+- the note screen shows only the paper. no "edit note" heading or form. the title is a large header block at the top of the first sheet.
+- note paper has an aged brown tone. fonts are self-hosted (@fontsource) so they work offline.
+
+### page canvas (replaces the plain text box and the photo list below the text)
+a note is a list of fixed-size pages, like a real notebook. each page holds freely placed blocks. the model is inspired by notebook apps where you can type anywhere on a page. there is no flowing document and no page-by-page text reflow.
+
+data model:
+- new table note_pages: id uuid pk, user_id uuid default auth.uid(), note_id uuid, position double precision, paper text check in ('lined','grid','dotted','blank') default 'lined', doc jsonb not null default '{"blocks":[],"ink":[]}', created_at, updated_at. composite fk (user_id, note_id) to notes (user_id, id) on delete cascade, same rls pattern as the other tables, indexes on (note_id, position).
+- body_text on notes is rebuilt from the text of all pages on save, so search and future ml keep working. body_doc is not used.
+- block shape in doc.blocks: { id, type: 'text'|'image'|'code', x, y, w, h, ...content }. coordinates are in page units (a fixed page size, for example 800 x 1100), scaled to fit the screen.
+- image blocks store the note_images id, never a url. signed urls are created at render time. deleting an image block must also remove the storage object and the note_images row (same cleanup rule as before).
+- the ink array stays empty in this version. it is reserved for the stylus step.
+
+behaviour:
+- tap or click an empty spot on a page to create a text block there. tap a block to edit it. drag to move, drag a corner to resize, delete from a small block menu.
+- text blocks use a small tiptap editor inside the block: headings and subtitles, bold, italic, underline, bullet and checklist items, and a font choice for a selection (for example jetbrains mono).
+- code blocks: monospace, syntax highlighting, copy button.
+- image blocks: add with a button (camera or file picker), by pasting, or by dropping image files. the image lands on the current page where the cursor or the drop point is. images can be moved and resized like any block.
+- the first page starts with a large title block (the note title), which can be moved or removed like any other text block. keep notes.title in sync with it.
+- paper type per page: lined, grid, dotted or blank, on the aged paper background.
+- a book-wide default font setting (stored per user in the browser for now).
+- new page and delete page controls in the note's settings menu.
+- layout: on large screens the pages stack vertically and scroll like a document. on phone and tablet width, one page is shown at a time with swipe left or right (a simple slide transition) and a page indicator.
+
+### later
+- stylus ink layer on each page (pointer events with pressure, strokes stored in doc.ink). perfect-freehand is a good fit.
+- page-curl transition, two-page spread on wide screens, cover art.
+- handwriting recognition model and the ai organizer.
+
+### build order for v1.1
+9. ui rework (done)
+10. page canvas: note_pages migration, pages, text, image and code blocks, fonts, responsive layout (scroll on desktop, flip on phone)
+11. test-and-fix agent pass
+12. stylus ink layer
+13. polish: page-curl, spreads, cover art
