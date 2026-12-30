@@ -1,3 +1,4 @@
+import { authLinkMessage } from './lib/authLink'
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
@@ -29,6 +30,7 @@ export default function App() {
   return (
     <main>
       <h1>Notes</h1>
+      {authLinkMessage && <p role="status">{authLinkMessage}</p>}
       {!supabase ? <p>Add the Supabase settings to .env and restart the dev server.</p>
         : session === undefined ? <p role="status">Loading…</p>
         : !session ? <Login client={supabase} />

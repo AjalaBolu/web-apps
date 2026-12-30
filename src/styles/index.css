@@ -74,3 +74,11 @@ main:has(.login) h1 { text-align: center; }
   .editor { max-width: 48rem; margin: auto; padding: var(--xl); }
   .cover { min-height: 14rem; }
 }
+.update-prompt {
+  position: fixed; bottom: var(--md); right: var(--md); z-index: 2;
+  max-width: calc(100% - 2rem); padding: var(--md); background: var(--paper);
+  border: 2px solid var(--ink); box-shadow: var(--xs) var(--xs) var(--ink);
+}
+/* Let a long single-line preview shrink inside its grid track. */
+.stack { grid-template-columns: minmax(0, 1fr); }
+.note-row { min-width: 0; }
