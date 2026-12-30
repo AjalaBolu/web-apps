@@ -40,6 +40,8 @@ car_rental_system/
 │
 ├── app.py          ← Flask app + DB config
 ├── models.py       ← Database functions (CRUD)
+├── tier_data.py    ← Car tier features and colours (S to E)
+├── certs/          ← CA certificate for the SSL database connection
 ├── routes.py       ← All URL routes and logic
 ├── database.sql    ← MySQL schema + seed data
 ├── requirements.txt
@@ -103,13 +105,17 @@ source database.sql;
 Or paste the contents of `database.sql` into your MySQL client.
 
 ### Step 5 — Configure Database Credentials
-Open `app.py` and update these lines:
-```python
-app.config['MYSQL_HOST'] = 'localhost'
-app.config['MYSQL_USER'] = 'root'       # Your MySQL username
-app.config['MYSQL_PASSWORD'] = ''       # Your MySQL password
-app.config['MYSQL_DB'] = 'car_rental_db'
-```
+`app.py` reads the connection settings from environment variables and falls back to local defaults:
+
+| Variable | Default |
+|---|---|
+| `MYSQL_HOST` | `localhost` |
+| `MYSQL_USER` | `root` |
+| `MYSQL_PASSWORD` | set this to your own password |
+| `MYSQL_DB` | `car_rental_db` |
+| `MYSQL_PORT` | `3306` |
+
+Set these in your shell before running. The app also connects over SSL using `certs/ca.pem`, so a local MySQL without SSL needs that option removed from `app.py`.
 
 ### Step 6 — Run the Application
 ```bash
