@@ -25,3 +25,7 @@ export async function updatePage(page: Page) {
 export async function deletePage(id: string) {
   await db().from('note_pages').delete().eq('id', id).throwOnError()
 }
+
+export async function saveSummary(note: string, values: {title: string; body_text: string}) {
+  await db().from('notes').update(values).eq('id', note).select('id').single().throwOnError()
+}

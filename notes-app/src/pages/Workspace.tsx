@@ -9,7 +9,7 @@ import { listTopics, saveTopic, deleteTopic } from '../api/topics'
 import { listNotes, saveNote, deleteNote } from '../api/notes'
 import Settings from '../components/Settings'
 import NotebookList from './NotebookList'
-import NoteEditor, { type Draft } from './NoteEditor'
+import NoteEditor from './NoteEditor'
 
 const byPosition = (a: { position: number; id: string }, b: typeof a) =>
   a.position - b.position || a.id.localeCompare(b.id)
@@ -120,16 +120,11 @@ export default function Workspace({ user, email, signOut }: { user: string; emai
     })
   }
 
-  function storeNote(draft: Draft, before: string) {
+  function newNote() {
     void run(async () => {
-      const group = notes.filter(n => n.topic_id === draft.topic_id && n.id !== editing?.id)
-      const index = before ? group.findIndex(n => n.id === before) : group.length
-      const unchanged = editing && editing.topic_id === draft.topic_id
-        && notes.filter(n => n.topic_id === draft.topic_id).findIndex(n => n.id === editing.id) === index
-      const position = unchanged ? editing.position : await placeNote(group, index)
-      await saveNote({ ...draft, notebook_id: bookId, position }, editing?.id)
-      setTopicId(draft.topic_id)
-      setEditor(null)
+      const position = await placeNote(filed, filed.length)
+      const created = await saveNote({title: 'Untitled note', body_text: '', notebook_id: bookId, topic_id: topicId, position})
+      setEditor(created.id)
     })
   }
 
@@ -147,8 +142,8 @@ export default function Workspace({ user, email, signOut }: { user: string; emai
   const children = topics.filter(t => t.parent_id === topicId)
   return <fieldset disabled={busy} className="workspace">
     {error && <p role="alert">{error}</p>}
-    {editor !== null && book ? <NoteEditor user={user} note={editing} topicId={topicId} topics={topics} notes={notes}
-      save={storeNote} close={() => setEditor(null)} remove={removeEditingNote} />
+    {editing && book ? <NoteEditor key={editing.id} user={user} note={editing} topics={topics} notes={notes}
+      close={folder => { setTopicId(folder); setEditor(null); refresh() }} remove={removeEditingNote} />
     : <>
       <div className="shelf-bar">
         <nav aria-label="Breadcrumb" className="crumbs">
@@ -165,7 +160,7 @@ export default function Workspace({ user, email, signOut }: { user: string; emai
           }} /></Settings>
           <Settings key={topicId ?? bookId} label={topic ? 'Topic settings' : book ? 'Notebook settings' : 'Library settings'}>
             {!book ? <button onClick={() => nameBook(false)}>New notebook</button> : <>
-              <button onClick={e => { e.currentTarget.closest('dialog')?.close(); setEditor('new') }}>New note</button>
+              <button onClick={e => { e.currentTarget.closest('dialog')?.close(); newNote() }}>New note</button>
               <button onClick={() => nameTopic(false)}>{topic ? 'New subtopic' : 'New topic'}</button>
               {topic ? <>
                 <button onClick={() => nameTopic(true)}>Rename topic</button>
