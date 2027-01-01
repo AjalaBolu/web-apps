@@ -51,3 +51,29 @@ The first flagged title supplies the trimmed note title, with a stored fallback 
 **Checks run.** `npm test` passed both suites (seven cases covering text extraction, coordinates, ordering and position arithmetic). `npm run typecheck`, `npm run lint` and `npm run build` passed. Vite warned about the 920 kB main chunk. The PWA generated 17 precache entries. On the disposable PostgreSQL fixture, `psql -X -v ON_ERROR_STOP=1 -f supabase/verify_rls.sql` passed two-user reads, cross-user writes, parent ownership and anonymous table access, then rolled back. Supply an explicit local fixture connection when repeating it. Storage operations, stale writes, recovery and real mobile input remain outside that coverage.
 
 **Before step 2.** Use a local synthetic three-sheet proof with the existing sheet size and fonts. Test the proposed typing metrics, caret, IME and manual breaks on laptop and phone before choosing a renderer. Schema, conversion order for ambiguous layouts, legacy photo pins and recovery need owner review before persistence or conversion.
+
+## Step 2 · editable pagination evidence
+
+Run the dev server on `flow-proof` and open `/flow-proof`. Reload to reset the synthetic fixture. The physical laptop and iPhone Safari both paused on the original proof. The exact trigger on those devices is still unconfirmed.
+
+The old mirror was fixed to the body with its own width and a different set of CSS classes. The editor was scaled inside the paper. Giving the editor 0.35 px letter spacing reproduced a 33-versus-34-line mismatch in all three Linux engines, even with both fonts loaded. Changing wrapping only on the mirror left a visible gap inside “records”. A 671.375 px editor width alone did not reproduce the original pause.
+
+The mirror now shares the editor's paper, transform, classes and computed fractional width. Layout waits for the actual local font faces. Each pass compares the undecorated editor with the mirror before adding gaps, then checks the paginated view again. The editor resolves its own DOM positions. Every glyph keeps the original two-logical-pixel vertical tolerance. A failure pauses editing and reports the stage, first mismatch, dimensions, font checks and browser. A rejected seam is removed.
+
+| Check | Chromium 158 | Firefox 161 | WebKitGTK 2.54.2 |
+|---|---|---|---|
+| Initial three sheets and whole word at the seam | Pass | Pass | Pass |
+| Delayed local fonts, fractional width and editor-specific tracking | Pass | Pass | Pass |
+| Blocked Lora request pauses before the first measurement, with zero loaded Lora faces | Pass | Pass | Pass |
+| Logical selection, text and line positions through reflow | Pass | Pass | Pass |
+| Large insertion, one undo, exact redo and return to three sheets | Pass | Pass | Pass |
+| Deliberate mirror wrap mismatch reports positions 108 versus 102 on line 5 and leaves zero seams | Pass | Pass | Pass |
+| Native cross-sheet copy, caret after paste, IME commit, measured serif and mono baselines | Pass | Untested | Untested |
+
+In the blocked-font test, WebKitGTK returned true from `document.fonts.check` for Lora even though its load promise rejected. The proof reports both results.
+
+The browser regression ran at frame widths of 1100, 390 and 393.5 CSS px. On a fresh proof, run `await (await import('/scripts/check-flow-proof.mjs')).checkFlowProof()` in the browser console to repeat it. The final assertion deliberately triggers the diagnostic banner. Reload before hand testing.
+
+- **Laptop.** Reload the fixture, check that the first seam falls between words, and type a marker on the blank third sheet. On sheet two insert three paragraphs, copy across a seam, then undo. Expect whole words, text advancing and returning on the rules, and the marker staying beyond the manual break.
+- **iPhone Safari.** Open the dev server's LAN address at `/flow-proof`. Reload, type at the last line, accept a prediction, paste a long paragraph and rotate with the keyboard open. Expect the whole word on one sheet, every inserted letter once, a visible caret and no pause. If it pauses, copy the diagnostic including the stage and browser.
+- **Decision.** Physical-device confirmation is pending. Keep step 3 on hold until the affected browsers pass and the owner accepts the rendering approach.
