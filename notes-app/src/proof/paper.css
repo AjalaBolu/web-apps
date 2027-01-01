@@ -1,0 +1,32 @@
+body:has(.proof-paper) { background: var(--aged-paper); }
+.proof-frame { max-width: 800px; margin: auto; overflow: clip; }
+.proof-paper {
+  transform-origin: top left;
+  width: 800px;
+  margin: auto;
+  padding: 52px 64px 0;
+  color: #26221d;
+  background: linear-gradient(90deg, transparent 62px, #0004 63px, transparent 64px),
+    var(--proof-rules) 0 0 / 100% 1100px,
+    repeating-linear-gradient(transparent 0 1099px, #0003 1099px 1100px);
+}
+.proof-text {
+  width: 672px;
+  outline: none;
+  font: 36px/52px Lora, serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.proof-text :is(p,pre,h1,h2,h3,h4,h5,h6) {
+  margin: 0;
+  font: inherit;
+}
+.proof-text :is(ul,ol) { margin: 0; padding-inline-start: 52px; }
+.proof-text pre, .proof-text code { font-family: 'JetBrains Mono', monospace; white-space: pre-wrap; }
+.proof-text hr { display: none; }
+.proof-gap { display: block; }
+.ProseMirror.proof-measure { position: fixed; top: 0; left: -10000px; visibility: hidden; }
+body:has(.proof-paper) output:not(:empty) { position: fixed; inset: 0 0 auto; background: white; }
+.ProseMirror.proof-text p { min-height: 52px; }
+
+.proof-text pre code { position: relative; top: var(--proof-code-offset); }
