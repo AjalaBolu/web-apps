@@ -33,7 +33,14 @@ begin
       values (viewer, viewer, 'rls test', 1);
     insert into public.notes (id, notebook_id, topic_id, title, position)
       values (viewer, viewer, viewer, 'rls test', 1);
-    insert into public.note_pages (id, note_id, position) values (viewer, viewer, 1);
+    if to_regprocedure('public.save_note_content(uuid,text,text,text,jsonb,jsonb,text)') is null then
+      insert into public.note_pages (id, note_id, position) values (viewer, viewer, 1);
+    else
+      perform public.save_note_content(viewer, '0', 'rls test', '', jsonb_build_array(
+        jsonb_build_object('id', viewer, 'position', 1, 'paper', 'lined',
+          'doc', '{"blocks":[],"ink":[]}'::jsonb)
+      ));
+    end if;
     insert into public.note_images (id, note_id, storage_path)
       values (viewer, viewer, viewer::text || '/rls-test.jpg');
   end loop;
@@ -71,6 +78,7 @@ declare
   victim uuid := current_setting('rls_test.user_b')::uuid;
   relation_name text;
   affected integer;
+  update_column text;
 begin
   perform set_config('request.jwt.claim.sub', attacker::text, true);
   foreach relation_name in array array['notebooks', 'topics', 'notes', 'note_images', 'note_pages'] loop
@@ -96,7 +104,11 @@ begin
     end;
 
     -- an invisible row must match neither an update nor a delete.
-    execute 'update public.' || quote_ident(relation_name) || ' set id = id where id = $1' using victim;
+    update_column := case relation_name
+      when 'notes' then 'position' when 'note_pages' then 'position'
+      when 'note_images' then 'kind' else 'title' end;
+    execute format('update public.%I set %I = %I where id = $1',
+      relation_name, update_column, update_column) using victim;
     get diagnostics affected = row_count;
     if affected <> 0 then
       raise exception '% allowed a cross-user update', relation_name;
@@ -109,6 +121,8 @@ begin
   end loop;
 
   begin
+    -- Isolate the composite FK from the page write-path policy in this fixture.
+    perform set_config('notes.content_write', attacker::text || '/' || victim::text, true);
     insert into public.note_pages (user_id, note_id, position) values (attacker, victim, 2);
     raise exception 'allowed a page in another user''s note';
   exception when foreign_key_violation then

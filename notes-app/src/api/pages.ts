@@ -1,31 +1,30 @@
 import { db } from './client'
 import type { Page } from '../types/pages'
 
-const fields = 'id,note_id,position,paper,doc'
-
-export async function listPages(note: string) {
-  const rows: Page[] = []
-  for (let start = 0; ; start += 500) {
-    const { data } = await db().from('note_pages').select(fields).eq('note_id', note)
-      .order('position').order('id').range(start, start + 499).returns<Page[]>().throwOnError()
-    rows.push(...data)
-    if (data.length < 500) return rows
-  }
+interface NoteContent {
+  title: string
+  body_text: string
+  edit_revision: string
+  has_flow: boolean
+  pages: Page[]
 }
 
-export async function createPage(page: Page) {
-  await db().from('note_pages').insert(page).throwOnError()
+export async function readNoteContent(note: string) {
+  const { data } = await db().rpc('read_note_content', { p_note_id: note }).throwOnError()
+  const snapshot = data as NoteContent | null
+  if (!snapshot) throw new Error('Note unavailable')
+  return snapshot
 }
 
-export async function updatePage(page: Page) {
-  await db().from('note_pages').update({ paper: page.paper, doc: page.doc })
-    .eq('id', page.id).select('id').single().throwOnError()
-}
-
-export async function deletePage(id: string) {
-  await db().from('note_pages').delete().eq('id', id).throwOnError()
-}
-
-export async function saveSummary(note: string, values: {title: string; body_text: string}) {
-  await db().from('notes').update(values).eq('id', note).select('id').single().throwOnError()
+export async function saveNoteContent(note: string, revision: string, pages: Page[],
+  values: { title: string; body_text: string }) {
+  const { data } = await db().rpc('save_note_content', {
+    p_note_id: note,
+    p_expected_revision: revision,
+    p_title: values.title,
+    p_body_text: values.body_text,
+    p_pages: pages,
+  }).throwOnError()
+  if (typeof data !== 'string') throw new Error('Save did not return a revision')
+  return data
 }

@@ -76,4 +76,25 @@ The browser regression ran at frame widths of 1100, 390 and 393.5 CSS px. On a f
 
 - **Laptop.** Reload the fixture, check that the first seam falls between words, and type a marker on the blank third sheet. On sheet two insert three paragraphs, copy across a seam, then undo. Expect whole words, text advancing and returning on the rules, and the marker staying beyond the manual break.
 - **iPhone Safari.** Open the dev server's LAN address at `/flow-proof`. Reload, type at the last line, accept a prediction, paste a long paragraph and rotate with the keyboard open. Expect the whole word on one sheet, every inserted letter once, a visible caret and no pause. If it pauses, copy the diagnostic including the stage and browser.
-- **Decision.** Physical-device confirmation is pending. Keep step 3 on hold until the affected browsers pass and the owner accepts the rendering approach.
+- **Owner confirmation.** The updated proof passed on the owner’s laptop and iPhone Safari.
+
+## Step 3 · Persistence
+
+### Direct writes before the migration
+
+| Table | Original app writes | Step 3 route |
+| --- | --- | --- |
+| `notes` | `saveNote` inserts title, body text, notebook, topic and position. Its update overload is unused. `saveSummary` updates title and body text. `fileNote` updates topic and position. `setNotePosition` updates position. `deleteNote` deletes the note. | Creation, filing, position and deletion keep their direct calls. The editor saves title and body text through the guarded RPC. The unused unguarded update overload is removed. |
+| `note_pages` | `createPage` inserts the first or an added page. `updatePage` writes paper and JSON. `deletePage` removes one page. Parent note deletion cascades. | First-page creation, insertion, editing and removal save the full page set through the RPC. Parent deletion still cascades. |
+| `note_images` | `uploadPhoto` inserts note ID, object path and kind after upload. `imageDeletionActions` deletes metadata after Storage removal. Parent deletion cascades metadata. The app makes no direct updates. | The same calls serve legacy notes. Archive retention applies to archived IDs only. |
+| `topics` | `saveTopic` inserts a topic or updates its title, parent and position. `deleteTopic` removes a topic after the app deletes its affected notes and child topics. | The existing calls and ownership checks apply. |
+
+### Local verification and migration review
+
+Run `scripts/check-flow-storage.sh` with PostgreSQL tools, Python 3, Node, curl and PostgREST installed. Set `FLOW_TEST_POSTGREST` to the binary path if it is outside `PATH`. The script creates and removes a fresh cluster with a private Unix socket and serves the test Data API on loopback. It runs the existing RLS checks on both sides of the migration, covers every explicit save rejection, exercises a two-session race and restores fixture rows and a separate image file. It uses `plpgsql_check` when installed. The private Storage policies run against fixture object rows. The standalone test server serves the Data API only.
+
+The reviewed migration is `supabase/migrations/20270102103039_flow_storage.sql`. The verified SQL incorporates four corrections from the local review. The recursive scan names its result column explicitly, rich-node validation groups JSON attribute operands before removing keys, and page insert and update are separate statements so an out-of-scope sheet ID is rejected with a full rollback. Archived image rows can be validated through the archive when the retention policy hides them from row-locking reads. The test verifies all four corrections.
+
+The exposed RPCs on the tested Data API are `read_note_content` and `save_note_content`. The latter sets and resets `notes.content_write` internally after checking ownership, revision and content. Neither accepts arbitrary settings and neither sets `notes.flow_fixtures`. The HTTP test checks that no configuration setter is exposed and that supplied headers or parameters cannot enable either setting. Check the exposed schemas and functions again before a hosted rollout.
+
+Keep flow, archive capture and restore restricted to isolated fixtures. Deploy the guarded legacy client with the schema because cached builds issue direct writes that the guard rejects. Image removal still follows the existing Storage-first order, so a stale legacy removal can delete a file before its save conflicts. Review that lifecycle in step 7 before enabling archives for real notes. Step 3 neither introduces a conversion RPC nor changes legacy cleanup.

@@ -9,7 +9,6 @@ import { fileNote } from '../api/notes'
 import { uploadPhoto, imageDeletionActions } from '../api/images'
 import { executeDeletion } from '../lib/deletion'
 import type { Paper } from '../types/pages'
-import { createPage, deletePage } from '../api/pages'
 import { blankPage, fit } from '../lib/canvas'
 import '../styles/canvas.css'
 
@@ -99,9 +98,9 @@ export default function NoteEditor({ user, note, topics, notes, close, remove }:
     void action(async () => {
       const rows = canvas.latest.current
       const page = blankPage(note.id,(rows.at(-1)?.position ?? 0) + 1)
-      await createPage(page)
-      canvas.display([...rows,page])
+      canvas.replacePages([...rows,page])
       go(page.id)
+      await canvas.flush()
     })
   }
   function removePage() {
@@ -112,9 +111,7 @@ export default function NoteEditor({ user, note, topics, notes, close, remove }:
       canvas.setImages(rows => rows.filter(i => !ids.includes(i.id)))
       const remaining = canvas.latest.current.filter(p => p.id !== current.id)
       if (remaining.length) {
-        await deletePage(current.id)
-        canvas.display(remaining)
-        canvas.schedule()
+        canvas.replacePages(remaining)
         go(remaining[Math.min(index,remaining.length-1)].id)
       } else {
         // Keep a blank sheet so a later open cannot re-import deleted legacy content.
@@ -152,7 +149,9 @@ export default function NoteEditor({ user, note, topics, notes, close, remove }:
       <button onClick={() => void action(async () => remove())}>Delete note</button>
     </Settings></div>
     {actionError && <p role="alert">{actionError}</p>}
-    {canvas.error && <p role="alert">{canvas.error} <button onClick={canvas.retry}>Retry</button></p>}
+    {canvas.error && <p role="alert">{canvas.error} {canvas.conflict
+      ? <button onClick={() => { setActionError(''); canvas.reload() }}>Reload saved note</button>
+      : <button onClick={canvas.retry}>Retry</button>}</p>}
     <div className="page-track" ref={track} onScroll={e => {
       const el = e.currentTarget
       if (el.scrollWidth > el.clientWidth) {
